@@ -146,7 +146,10 @@ class EventDayResultsTest < ActionDispatch::IntegrationTest
     [root_path, '/dates', '/dates/today', user_schedules_path(@circle)].each do |path|
       get path
       assert_response :success, path
-      assert_select ".event-list-card--has-photo[href='#{expected}'] > img[src='/images/events/basketball.jpg']", count: 1
+      assert_select ".event-list-card--has-photo[href='#{expected}'] > .event-list-card__cover" do
+        assert_select "img[src='/images/events/basketball.jpg']", count: 1
+        assert_select ".cb-circle-cover-disclosure", text: 'イメージ画像', count: 1
+      end
       assert_select ".event-list-card[href='#{expected}'] time[datetime=?]", @open.day, count: 1
     end
     get '/images/events/basketball.jpg'
@@ -154,6 +157,7 @@ class EventDayResultsTest < ActionDispatch::IntegrationTest
     assert_equal 'image/jpeg', response.media_type
     get user_schedule_path(@circle, @open)
     assert_select '.schedule_top_image > img.top_img[src="/images/events/basketball.jpg"]', count: 1
+    assert_select '.schedule_top_image > .cb-circle-cover-disclosure', text: 'イメージ画像', count: 1
   end
 
   test 'uploaded event photo takes precedence over the sport image in all public cards' do
@@ -163,8 +167,11 @@ class EventDayResultsTest < ActionDispatch::IntegrationTest
     [root_path, '/dates', '/dates/today', user_schedules_path(@circle)].each do |path|
       get path
       assert_response :success, path
-      assert_select ".event-list-card--has-photo[href='#{expected}'] > img[src*='registered-event-photo.jpg']", count: 1
-      assert_select ".event-list-card[href='#{expected}'] > img[src='/images/events/volleyball.jpg']", count: 0
+      assert_select ".event-list-card--has-photo[href='#{expected}'] > .event-list-card__cover" do
+        assert_select "img[src*='registered-event-photo.jpg']", count: 1
+        assert_select "img[src='/images/events/volleyball.jpg']", count: 0
+        assert_select ".cb-circle-cover-disclosure", count: 0
+      end
       assert_select ".event-list-card[href='#{expected}'] time[datetime=?]", @open.day, count: 1
     end
   end
@@ -175,7 +182,10 @@ class EventDayResultsTest < ActionDispatch::IntegrationTest
       get path
       assert_response :success, path
       assert_select ".event-list-card[href='#{expected}']", count: 1
-      assert_select ".event-list-card--has-photo[href='#{expected}'] > img[src='/images/events/event.jpg']", count: 1
+      assert_select ".event-list-card--has-photo[href='#{expected}'] > .event-list-card__cover" do
+        assert_select "img[src='/images/events/event.jpg']", count: 1
+        assert_select ".cb-circle-cover-disclosure", text: 'イメージ画像', count: 1
+      end
     end
   end
 

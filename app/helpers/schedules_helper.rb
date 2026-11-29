@@ -153,18 +153,18 @@ module SchedulesHelper
   end
 
   def schedule_image_source(schedule, user: schedule.user)
-    return schedule.top_image.url if schedule.top_image.present?
-    return user.pic_header.url if user.pic_header.present?
-
-    default_activity_cover(user.event)
+    schedule_cover(schedule, event: user.event, user: user).first
   end
 
-  def schedule_listing_image_source(schedule, event:)
+  def schedule_cover(schedule, event:, user: nil)
     if schedule.has_attribute?(:top_image) && schedule.top_image.identifier.present?
-      return schedule.top_image.url
+      return [schedule.top_image.url, false]
+    end
+    if user && user.pic_header.identifier.present?
+      return [user.pic_header.url, false]
     end
 
-    default_activity_cover(event)
+    [default_activity_cover(event), true]
   end
 
   def public_schedule_status(schedule, accepted_count:, now: Time.current)

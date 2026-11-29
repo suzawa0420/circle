@@ -31,8 +31,10 @@
       <div class="schedule-detail__topline cb-destination__eyebrow"><span><%= @user.event.name %> · <%= @user.prefecture.name %></span><span class="schedule-detail__status status-<%= status[:key] %>"><%= status[:label] %></span></div>
       <h1 class="schedule-detail__title cb-destination__title"><%= @schedule.title.presence || "#{@user.event.name}の活動" %></h1>
     </div>
+    <% photo, default_photo = schedule_cover(@schedule, event: @user.event, user: @user) %>
     <div class="schedule-detail__image schedule_top_image">
-      <%= image_tag schedule_image_source(@schedule, user: @user), alt: @schedule.title.presence || @user.event.name, class: 'top_img', decoding: 'async', fetchpriority: 'high' %>
+      <%= image_tag photo, alt: default_photo ? '' : (@schedule.title.presence || @user.event.name), class: 'top_img', decoding: 'async', fetchpriority: 'high' %>
+      <% if default_photo %><span class="cb-circle-cover-disclosure">イメージ画像</span><% end %>
     </div>
     <div class="schedule-detail__summary">
       <dl class="schedule-detail__facts">

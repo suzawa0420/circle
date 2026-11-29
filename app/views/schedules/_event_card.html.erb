@@ -3,7 +3,7 @@
 <% accepted = local_assigns[:accepted_count].to_i %>
 <% event = user.event %>
 <% event_name = event&.name %>
-<% photo = schedule_listing_image_source(schedule, event: event) %>
+<% photo, default_photo = schedule_cover(schedule, event: event) %>
 <% capacity = if accepted.positive?
      "参加人数：#{accepted}#{"/#{schedule.recruitment_numbers}" if schedule.recruitment_numbers.to_i.positive?}名"
    elsif schedule.recruitment_numbers.to_i.positive?
@@ -39,7 +39,10 @@
     <% end %>
   </div>
   <% if photo.present? %>
-    <%= image_tag photo, alt: '', width: 640, height: 360, loading: local_assigns[:eager] ? 'eager' : 'lazy', class: 'event-results__image event-list-card__photo' %>
+    <div class="event-list-card__cover">
+      <%= image_tag photo, alt: '', width: 640, height: 360, loading: local_assigns[:eager] ? 'eager' : 'lazy', class: 'event-results__image event-list-card__photo' %>
+      <% if default_photo %><span class="cb-circle-cover-disclosure">イメージ画像</span><% end %>
+    </div>
   <% end %>
   <span class="event-list-card__detail"><%= calendar_card ? '活動の詳細を見る' : '詳細を見る' %> <%= lucide_icon 'chevron-right' %></span>
 <% end %>

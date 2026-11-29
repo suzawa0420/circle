@@ -92,8 +92,12 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.cb-site .event-list-card .event-list-card__photo {
+.cb-site .event-list-card .event-list-card__cover {
   grid-area: photo;
+  position: relative;
+  min-width: 0;
+}
+.cb-site .event-list-card .event-list-card__photo {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;

@@ -14,7 +14,7 @@
   .status-full, .status-ended { background: #eff1f0; color: #626d67; }
   .status-cancelled { background: #fff0ed; color: #a13c32; }
   &__title { font-size: 18px; line-height: 1.5; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
-  &__image { margin: 14px 16px 0; padding: 0; text-align: center; width: auto; height: auto; }
+  &__image { position: relative; margin: 14px 16px 0; padding: 0; text-align: center; width: auto; height: auto; }
   &__image img.top_img { display: block; width: 100%; max-width: 100%; height: auto; max-height: none; margin: 0 auto; border-radius: 0; object-fit: contain; }
   &__summary { padding: 16px; }
   &__facts { margin: 0 0 17px; display: grid; gap: 10px; }

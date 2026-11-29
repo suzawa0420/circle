@@ -66,8 +66,17 @@ class ScheduleDetailDesignTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select '.schedule-detail__image img[src=?]', @schedule.top_image.url
     assert_select '.schedule-detail__image img[src="/images/events/basketball.jpg"]', count: 0
+    assert_select '.schedule-detail__image .cb-circle-cover-disclosure', count: 0
   ensure
     @schedule.top_image.remove!
+  end
+
+  test 'uploaded organizer header used on the event detail is not a default image' do
+    @circle.update_column(:pic_header, 'registered-circle-header.jpg')
+    get user_schedule_path(@circle, @schedule)
+    assert_response :success
+    assert_select '.schedule-detail__image img[src*="registered-circle-header.jpg"]', count: 1
+    assert_select '.schedule-detail__image .cb-circle-cover-disclosure', count: 0
   end
 
   test 'public participant guides preserve their article carousel, images and affiliate disclosure' do
