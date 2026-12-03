@@ -21,18 +21,15 @@ class CircleInquiryGuidanceTest < ActionDispatch::IntegrationTest
       get new_user_conversation_path(@circle)
     end
     assert_response :success
-    assert_select '.chat-new-inquiry label[for=message_body] + textarea#message_body[name="message[body]"]'
-    assert_select 'form > section.chat-new-inquiry__template + label[for=message_body]' do |labels|
-      guidance = labels.first.previous_element
-      assert_includes guidance.at_css('.chat-body').text, '・参加希望日'
-      assert_equal @circle.template, guidance.at_css('[data-inquiry-template-copy]')['data-inquiry-template-copy']
-    end
+    assert_select '.chat-new-inquiry label[for=message_body]'
+    assert_select 'textarea#message_body[name="message[body]"]', text: @circle.template
+    assert_select '.chat-new-inquiry__template', count: 0
     assert_select 'textarea#message_body + details.inquiry-guidance:not([open]) summary', text: 'サークルの活動予定'
     assert_select 'details.inquiry-guidance', text: /参加希望日/, count: 0
     assert_select '.chat-new-inquiry > details:not([open]) a', text: '利用規約'
     assert_select '.chat-inquiry-limit--compact strong', text: /あと5件 \/ 5件/
     assert_select '.chat-inquiry-limit--compact p', count: 0
-    assert_select '.inquiry-guidance__message', count: 2
+    assert_select '.inquiry-guidance__message', count: 1
     assert_select '.inquiry-guidance', text: /活動1/
     assert_select '.inquiry-guidance', text: /活動3/
     assert_select '.inquiry-guidance', text: /活動4/, count: 0
@@ -40,25 +37,52 @@ class CircleInquiryGuidanceTest < ActionDispatch::IntegrationTest
     assert_select '.inquiry-schedule-list a', count: 3
     assert_select '.inquiry-guidance a', text: '他のスケジュールを見る'
     assert_not_includes response.body, '参加確定者だけの集合場所'
-    assert_select '[data-inquiry-template-copy]'
-    assert_select 'textarea#message_body', text: ''
+    assert_select '[data-inquiry-template-copy]', count: 0
   end
 
-  test 'custom guidance is visible without schedules and survives a rejected first inquiry' do
+  test 'custom answers are editable on arrival, and an untouched template is not sent' do
     @circle.schedules.delete_all
-    @circle.update!(template: "・参加希望日\n<script>alert(1)</script>")
+    @circle.update!(template: "参加希望日：\r\n経験：\r\n</textarea><script>alert(1)</script>")
     post member_session_path, params: { member: { email: @other_member.email, password: 'test-password-123' } }
     get new_user_conversation_path(@circle)
     assert_response :success
-    assert_select 'form > section.chat-new-inquiry__template + label[for=message_body]'
-    assert_select '.chat-new-inquiry__template .chat-body', text: /参加希望日/
-    assert_select '.chat-new-inquiry__template script', count: 0
+    initial = @circle.template.gsub("\r\n", "\n")
+    assert_select 'textarea#message_body', text: initial
+    assert_select '.chat-new-inquiry__form script', count: 0
     assert_select 'details.inquiry-guidance', count: 0
+
+    draft = initial.sub('経験：', '経験：　')
+    assert_no_difference('ChatMessage.count') do
+      post user_conversations_path(@circle), params: { message: { body: draft } }
+    end
+    assert_response 422
+    assert_select 'textarea#message_body', text: draft
+
     assert_no_difference('ChatMessage.count') do
       post user_conversations_path(@circle), params: { message: { body: '' } }
     end
     assert_response 422
-    assert_select '.chat-new-inquiry__template .chat-body', text: /参加希望日/
+    assert_select 'textarea#message_body', text: ''
+
+    answer = "参加希望日：土曜日\n経験：初心者です"
+    post user_conversations_path(@circle), params: { message: { body: answer } }
+    assert_response :redirect
+    conversation = Conversation.find_by!(user: @circle, member: @other_member)
+    assert_equal answer, conversation.chat_messages.find_by!(sender_role: 'member').body
+    assert_includes conversation.chat_messages.where(sender_role: 'system').pluck(:body).join, '参加希望日：'
+    assert_redirected_to conversation_path(conversation)
+    get new_user_conversation_path(@circle)
+    assert_redirected_to conversation_path(conversation)
+  end
+
+  test 'a full-length template is visible above a blank answer without truncating it' do
+    @circle.schedules.delete_all
+    full_template = '日' * 2000
+    @circle.update!(template: full_template)
+    post member_session_path, params: { member: { email: @other_member.email, password: 'test-password-123' } }
+    get new_user_conversation_path(@circle)
+    assert_response :success
+    assert_select '.chat-new-inquiry__template .chat-body', text: full_template
     assert_select 'textarea#message_body', text: ''
   end
 

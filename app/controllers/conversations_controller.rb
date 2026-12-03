@@ -52,7 +52,7 @@ class ConversationsController < ApplicationController
     existing = Conversation.find_by(user: @user, member: current_member)
     return redirect_to conversation_path(existing) if existing && existing.chat_messages.exists? && @inquiry_context.blank?
     prepare_member_inquiry_form(existing)
-    @inquiry_body = @inquiry_default_answer
+    @inquiry_body = @inquiry_initial_answer
   end
 
   def private_note
@@ -83,7 +83,7 @@ class ConversationsController < ApplicationController
       @conversation = Conversation.for_member!(@user, current_member)
       body = params.require(:message).permit(:body)[:body]
       if !@conversation.chat_messages.where(sender_role: 'member').exists? &&
-         CircleInquiryGuidance.unchanged_default_answer?(@user, body)
+         CircleInquiryGuidance.unchanged_initial_answer?(@user, body)
         draft = @conversation.chat_messages.build(sender_role: 'member', body: body)
         draft.errors.add(:base, 'テンプレートに回答を入力するか、問い合わせ内容をご記入ください。')
         raise ActiveRecord::RecordInvalid, draft
@@ -367,10 +367,11 @@ class ConversationsController < ApplicationController
   def prepare_member_inquiry_form(existing)
     @new_inquiry = !existing&.chat_messages&.where(sender_role: 'member')&.exists?
     if @new_inquiry
-      @inquiry_default_answer = CircleInquiryGuidance.default_answer_for(@user)
-      @inquiry_custom_template = CircleInquiryGuidance.template_for(@user) unless @inquiry_default_answer
+      @inquiry_initial_answer = CircleInquiryGuidance.initial_answer_for(@user)
+      @inquiry_long_template = CircleInquiryGuidance.template_for(@user) unless @inquiry_initial_answer
     end
-    @inquiry_guidance = CircleInquiryGuidance.new(@user).messages(include_template: @inquiry_custom_template.blank?)
+    @inquiry_custom_answer = @inquiry_initial_answer.present? && @inquiry_initial_answer != CircleInquiryGuidance::DEFAULT_ANSWER
+    @inquiry_guidance = CircleInquiryGuidance.new(@user).messages(include_template: @inquiry_long_template.blank? && !@inquiry_custom_answer)
   end
 
   def invalid_action(error)

@@ -18,14 +18,17 @@ class CircleInquiryGuidance
     circle.template.presence || DEFAULT_TEMPLATE
   end
 
-  def self.default_answer_for(circle)
-    # The existing free-text setting may contain organizer announcements, not just questions.
-    DEFAULT_ANSWER if without_whitespace(template_for(circle)) == without_whitespace(DEFAULT_TEMPLATE)
+  def self.initial_answer_for(circle)
+    template = template_for(circle).gsub(/\r\n?/, "\n").strip
+    return DEFAULT_ANSWER if without_whitespace(template) == without_whitespace(DEFAULT_TEMPLATE)
+
+    # Leave room for a response. A full-length legacy template is shown separately.
+    template if template.encode(Encoding::UTF_16LE).bytesize / 2 < 2000
   end
 
-  def self.unchanged_default_answer?(circle, answer)
-    default = default_answer_for(circle)
-    default && without_whitespace(answer) == without_whitespace(default)
+  def self.unchanged_initial_answer?(circle, answer)
+    initial = initial_answer_for(circle)
+    initial && without_whitespace(answer) == without_whitespace(initial)
   end
 
   def self.without_whitespace(text)

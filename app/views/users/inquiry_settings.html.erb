@@ -13,7 +13,7 @@
       <% if @user.errors.any? %><div class="cb-alert cb-alert--error" role="alert"><%= @user.errors.full_messages.join('、') %></div><% end %>
       <%= f.label :template, '主催者からのご案内・確認事項' %>
       <%= f.text_area :template, rows: 10, maxlength: 2000, value: CircleInquiryGuidance.template_for(@user), aria: { describedby: 'inquiry-settings-help' } %>
-      <p id="inquiry-settings-help">2000文字以内。未設定・空欄の場合は初期の案内文を表示します。以前のお問い合わせテンプレートを引き継いでいます。URLは入力できません。</p>
+      <p id="inquiry-settings-help">2000文字以内。未設定・空欄の場合は初期の案内文を表示します。入力した内容は参加者の初回お問い合わせの回答欄に最初から入ります。長い場合は回答欄の上に表示されます。URLは入力できません。</p>
       <p>自動案内は最初の問い合わせ時に会話へ保存されます。設定の変更は、それ以降の新しい問い合わせに反映されます。</p>
       <%= f.submit '自動案内を保存する', class: 'cb-button' %>
     <% end %>
