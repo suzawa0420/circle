@@ -37,7 +37,7 @@ class CircleInquiryGuidance
     @circle = circle
   end
 
-  def messages
+  def messages(include_template: true)
     bodies = []
     schedules = @circle.schedules.where('day >= ?', Date.current.to_s).order(:day, :time_s, :id).limit(4).to_a
     if schedules.any?
@@ -52,7 +52,7 @@ class CircleInquiryGuidance
       lines << routes.user_schedules_url(@circle, host: 'circle-book.com', protocol: 'https')
       bodies << lines.join("\n")
     end
-    bodies << "主催者からのご案内・確認事項\n#{self.class.template_for(@circle)}"
+    bodies << "主催者からのご案内・確認事項\n#{self.class.template_for(@circle)}" if include_template
     # 既存の長いテンプレートも省略せず、通常メッセージの上限内で保存する。
     bodies.flat_map { |body| body.scan(/.{1,2000}/m) }
   end

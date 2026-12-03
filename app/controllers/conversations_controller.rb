@@ -365,9 +365,12 @@ class ConversationsController < ApplicationController
   end
 
   def prepare_member_inquiry_form(existing)
-    @inquiry_guidance = CircleInquiryGuidance.new(@user).messages
     @new_inquiry = !existing&.chat_messages&.where(sender_role: 'member')&.exists?
-    @inquiry_default_answer = CircleInquiryGuidance.default_answer_for(@user) if @new_inquiry
+    if @new_inquiry
+      @inquiry_default_answer = CircleInquiryGuidance.default_answer_for(@user)
+      @inquiry_custom_template = CircleInquiryGuidance.template_for(@user) unless @inquiry_default_answer
+    end
+    @inquiry_guidance = CircleInquiryGuidance.new(@user).messages(include_template: @inquiry_custom_template.blank?)
   end
 
   def invalid_action(error)

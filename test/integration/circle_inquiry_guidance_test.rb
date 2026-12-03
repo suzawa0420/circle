@@ -22,7 +22,13 @@ class CircleInquiryGuidanceTest < ActionDispatch::IntegrationTest
     end
     assert_response :success
     assert_select '.chat-new-inquiry label[for=message_body] + textarea#message_body[name="message[body]"]'
-    assert_select 'textarea#message_body + details.inquiry-guidance:not([open]) summary', text: 'サークルの活動予定・確認事項（テンプレートはこちら）'
+    assert_select 'form > section.chat-new-inquiry__template + label[for=message_body]' do |labels|
+      guidance = labels.first.previous_element
+      assert_includes guidance.at_css('.chat-body').text, '・参加希望日'
+      assert_equal @circle.template, guidance.at_css('[data-inquiry-template-copy]')['data-inquiry-template-copy']
+    end
+    assert_select 'textarea#message_body + details.inquiry-guidance:not([open]) summary', text: 'サークルの活動予定'
+    assert_select 'details.inquiry-guidance', text: /参加希望日/, count: 0
     assert_select '.chat-new-inquiry > details:not([open]) a', text: '利用規約'
     assert_select '.chat-inquiry-limit--compact strong', text: /あと5件 \/ 5件/
     assert_select '.chat-inquiry-limit--compact p', count: 0
@@ -35,6 +41,24 @@ class CircleInquiryGuidanceTest < ActionDispatch::IntegrationTest
     assert_select '.inquiry-guidance a', text: '他のスケジュールを見る'
     assert_not_includes response.body, '参加確定者だけの集合場所'
     assert_select '[data-inquiry-template-copy]'
+    assert_select 'textarea#message_body', text: ''
+  end
+
+  test 'custom guidance is visible without schedules and survives a rejected first inquiry' do
+    @circle.schedules.delete_all
+    @circle.update!(template: "・参加希望日\n<script>alert(1)</script>")
+    post member_session_path, params: { member: { email: @other_member.email, password: 'test-password-123' } }
+    get new_user_conversation_path(@circle)
+    assert_response :success
+    assert_select 'form > section.chat-new-inquiry__template + label[for=message_body]'
+    assert_select '.chat-new-inquiry__template .chat-body', text: /参加希望日/
+    assert_select '.chat-new-inquiry__template script', count: 0
+    assert_select 'details.inquiry-guidance', count: 0
+    assert_no_difference('ChatMessage.count') do
+      post user_conversations_path(@circle), params: { message: { body: '' } }
+    end
+    assert_response 422
+    assert_select '.chat-new-inquiry__template .chat-body', text: /参加希望日/
     assert_select 'textarea#message_body', text: ''
   end
 
@@ -117,6 +141,7 @@ class CircleInquiryGuidanceTest < ActionDispatch::IntegrationTest
     @circle.update!(template: nil)
     post member_session_path, params: { member: { email: @other_member.email, password: 'test-password-123' } }
     get new_user_conversation_path(@circle)
+    assert_select '.chat-new-inquiry__template', count: 0
     assert_select '[data-inquiry-template-copy]', count: 0
     assert_select 'textarea#message_body', text: CircleInquiryGuidance::DEFAULT_ANSWER
     conversation = Conversation.for_member!(@circle, @other_member)
