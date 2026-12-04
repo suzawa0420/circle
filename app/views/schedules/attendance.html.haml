@@ -1,4 +1,4 @@
-- set_meta_tags noindex: true,title: "【限定公開】出欠確認｜#{@user.name}",og: {title: "【限定公開】出欠確認｜#{@user.name}",description: "#{@user.prefecture.name}で活動している#{@user.event.name}サークル｜#{@user.name}", image: image_url("/images/attendance_ogp.png")}
+- set_meta_tags noindex: true,title: "【限定公開】出欠確認｜#{@user.name}",og: {title: "【限定公開】出欠確認｜#{@user.name}",description: "#{@user.prefecture.name}で活動している#{@user.event.name}サークル｜#{@user.name}", image: image_url("/images/attendance_ogp_20261204.png")}
 .user_main.users-index
   .container
     .users-index-item
@@ -17,7 +17,7 @@
               URLをコピーする！
       - if params[:archive] != "1"
         - if @names.blank?
-          %img.attendance_img{:src => "/images/attendance_ogp.png"}/
+          = image_tag "/images/attendance_guide_20261204.png", class: "attendance_img", alt: "出欠回答は2ステップ。名前を入力して日程ごとに出欠を選び、登録すると出欠表に反映。会員登録は不要です。", width: 1200, height: 630
         = render "/schedules/attendances/new_form"
         .attendance_txt
           ◎出欠内容の変更と追加

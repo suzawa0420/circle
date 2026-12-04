@@ -19,6 +19,28 @@ class AttendanceAnswersTest < ActionDispatch::IntegrationTest
 
   teardown { travel_back }
 
+  test 'attendance sharing uses the OGP image separately from the in-page guide' do
+    image_url = %r{/images/attendance_ogp_20261204\.png\z}
+    [
+      attendances_path(@circle.unique_id),
+      attendances_path(@circle.unique_id, archive: 1),
+      new_attendance_path(@circle.unique_id),
+      edit_attendance_path(@circle.unique_id, @name)
+    ].each do |path|
+      get path
+      assert_response :success
+      assert_select 'meta[property="og:image"]', count: 1 do |meta|
+        assert_match image_url, meta.first['content']
+      end
+      assert_select 'meta[property="og:title"]', count: 1 do |meta|
+        assert_includes meta.first['content'], @circle.name
+      end
+      assert_select 'meta[name="robots"][content*="noindex"]', count: 1
+    end
+    get attendances_path(@circle.unique_id)
+    assert_select 'img.attendance-illustration[src="/images/attendance_guide_20261204.png"]', count: 1
+  end
+
   test 'organizer can copy a full chronological schedule with member venue and attendance link' do
     @today.update!(time_s: '18:50', time_e: '21:00', member_venue: '西中原中学校')
     post admin_user_session_path, params: { admin_user: { email: @owner.email, password: 'test-password-123' } }
@@ -139,6 +161,18 @@ class AttendanceAnswersTest < ActionDispatch::IntegrationTest
     assert_equal 1, @name.name_schedules.find_by!(schedule: @future).answer
     get edit_attendance_path(@circle.unique_id, @name)
     assert_response :success
+  end
+
+  test 'visitors see the two-step attendance guide on the attendance page but not in the archive' do
+    guide = 'img.attendance-illustration[src="/images/attendance_guide_20261204.png"]'
+    get attendances_path(@circle.unique_id)
+    assert_response :success
+    assert_select guide, count: 1 do |images|
+      assert_includes images.first['alt'], '登録すると出欠表に反映'
+    end
+    get attendances_path(@circle.unique_id, archive: 1)
+    assert_response :success
+    assert_select guide, count: 0
   end
 
   private
