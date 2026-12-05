@@ -92,6 +92,34 @@ class ScheduleCheckInsTest < ActionDispatch::IntegrationTest
     assert_select 'script', false
   end
 
+  test 'participant list puts pending names first and preserves alphabetical order within each group' do
+    @yes.destroy!
+    first = answer(@event, 'Aさん', 1)
+    second = answer(@event, 'Bさん', 1)
+    third = answer(@event, 'Cさん', 1)
+    fourth = answer(@event, 'Dさん', 1)
+    path = circle_check_in_event_path(@event, token: token)
+
+    post path, params: { name_id: third.name_id }
+    post path, params: { name_id: first.name_id }
+
+    [circle_check_in_path(token: token), path].each do |list_path|
+      get list_path
+      assert_response :success
+      assert_select '.check-in-options > li', count: 4 do |rows|
+        assert_equal [second, fourth, first, third].map { |answer| answer.name.name }, rows.map { |row| row.text.strip }
+      end
+    end
+
+    check_in_id = @event.schedule_check_ins.find_by!(name_id: first.name_id).id
+    delete path, params: { check_in_id: check_in_id }
+    assert_response :see_other
+    follow_redirect!
+    assert_select '.check-in-options > li', count: 4 do |rows|
+      assert_equal [first, second, fourth, third].map { |answer| answer.name.name }, rows.map { |row| row.text.strip }
+    end
+  end
+
   test 'multiple JST events are selected by event and closed days do not list participants' do
     second = event(@circle, '午後のバスケ', time_e: '20:00')
     get circle_check_in_path(token: token)

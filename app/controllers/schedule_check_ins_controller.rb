@@ -20,8 +20,10 @@ class ScheduleCheckInsController < ActionController::Base
 
   def show
     @multiple_events = available_events.offset(1).exists? if action_name == 'show'
-    @answers = eligible_answers.includes(:name).order('names.name', :name_id, :id).to_a.uniq(&:name_id)
+    answers = eligible_answers.includes(:name).order('names.name', :name_id, :id).to_a.uniq(&:name_id)
     @check_in_ids_by_name = @event.schedule_check_ins.pluck(:name_id, :id).to_h
+    pending, completed = answers.partition { |answer| !@check_in_ids_by_name.key?(answer.name_id) }
+    @answers = pending + completed
     @undoable_check_in_ids = check_in_receipts.to_set
     render :show
   end
