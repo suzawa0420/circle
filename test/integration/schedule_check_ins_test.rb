@@ -249,6 +249,60 @@ class ScheduleCheckInsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "today's attendance table displays compact reception and sorts only the organizer view by it" do
+    @event.update!(time_e: '12:00')
+    pending = answer(@event, '受付前の参加者', 1)
+    unanswered = answer(@future, '翌日のみ回答', 1)
+    @future.name_schedules.create!(name: @yes.name, answer: 1)
+    @yes.name.update_columns(updated_at: 1.second.from_now)
+    @no.name.update_columns(updated_at: 2.seconds.from_now)
+    unanswered.name.update_columns(updated_at: 3.seconds.from_now)
+    check_in_path = circle_check_in_event_path(@event, token: token)
+    list_path = attendances_path(@circle.unique_id)
+    expected_names = ->(*answers) { answers.map { |answer| answer.name.name } }
+
+    post check_in_path, params: { name_id: @yes.name_id }
+    assert_response :success
+    get list_path
+    assert_response :success
+    assert_select '.attendance-reception', count: 0
+    assert_equal expected_names.call(@yes, pending, @no, unanswered), css_select('thead th a').map(&:text)
+
+    sign_in
+    get list_path
+    assert_response :success
+    assert_includes response.headers['Cache-Control'], 'no-store'
+    assert_equal expected_names.call(pending, @yes, @no, unanswered), css_select('thead th a').map(&:text)
+    assert_select '.attendance-reception--done span[aria-hidden]', text: '済', count: 1
+    assert_select '.attendance-reception--missing span[aria-hidden]', text: '未', count: 1
+    assert_select '.attendance-reception--done .sr-only', text: '受付済み', count: 1
+
+    delete check_in_path, params: { check_in_id: @event.schedule_check_ins.sole.id }
+    assert_response :see_other
+    get list_path
+    assert_equal expected_names.call(@yes, pending, @no, unanswered), css_select('thead th a').map(&:text)
+    assert_select '.attendance-reception--missing span[aria-hidden]', text: '未', count: 2
+    assert_select '.attendance-reception--done', count: 0
+
+    travel_to Time.utc(2026, 11, 23, 15)
+    get list_path
+    assert_select '.attendance-reception', count: 0
+    assert_equal 1, @yes.reload.answer
+  end
+
+  test 'the next ongoing same-day event is the sort reference after an earlier one ends' do
+    @event.update!(time_e: '12:00')
+    second_event = event(@circle, '午後のバスケ', time_e: '20:00')
+    second_event.update!(time_s: '14:00')
+    active = answer(second_event, '午後の参加者', 1)
+    second_event.name_schedules.create!(name: @yes.name, answer: 0)
+    travel_to Time.utc(2026, 11, 22, 3, 1)
+    sign_in
+    get attendances_path(@circle.unique_id)
+    assert_response :success
+    assert_equal [active.name.name, @yes.name.name, @no.name.name], css_select('thead th a').map(&:text)
+  end
+
   test 'past attendance shows checked in and missing only to the organizer for tracked non-cancelled events' do
     @event.update!(time_e: '12:00')
     key = token
@@ -277,8 +331,8 @@ class ScheduleCheckInsTest < ActionDispatch::IntegrationTest
     assert_includes response.headers['Cache-Control'], 'no-store'
     assert_select 'thead th span', text: pending.name.name
     assert_select 'thead th span', text: '参加予定'
-    assert_select '.attendance-reception--done', text: '受付済み', count: 1
-    assert_select '.attendance-reception--missing', text: '未チェックイン', count: 2
+    assert_select '.attendance-reception--done .sr-only', text: '受付済み', count: 1
+    assert_select '.attendance-reception--missing .sr-only', text: '未チェックイン', count: 2
     open_session do |visitor|
       visitor.get archive
       visitor.assert_response :success

@@ -34,13 +34,23 @@ before_action :set_attendances
       rows.reverse.index_by(&:name_id)
     end
     name_ids = answers.map(&:name_id)
-    @check_ins_by_schedule = {}
-    if @show_check_in_history
-      check_ins = ScheduleCheckIn.where(schedule_id: schedule_ids).order(:checked_in_at, :id).to_a
-      @check_ins_by_schedule = check_ins.group_by(&:schedule_id).transform_values { |rows| rows.index_by(&:name_id) }
-      name_ids.concat(check_ins.map(&:name_id))
+    @today_schedules = archive ? [] : @schedules.select { |schedule| schedule.day == today && schedule.recruitment != "中止" }
+    @attendance_sort_schedule = unless archive
+      @today_schedules.find { |schedule| !schedule.attendance_finished?(now) } ||
+        @today_schedules.first || @schedules.find { |schedule| schedule.recruitment != "中止" }
     end
-    @names = Name.where(id: name_ids).order(updated_at: :desc).to_a
+    # The shared link shows RSVPs. As with the archive, only the organizer and
+    # webmaster can see reception records (including through the sort order).
+    @today_check_in_schedule_ids = (can_manage_circle?(@user) ? @today_schedules.map(&:id) : []).to_set
+    check_in_schedule_ids = @show_check_in_history ? schedule_ids : @today_check_in_schedule_ids.to_a
+    check_ins = if check_in_schedule_ids.empty?
+      []
+    else
+      ScheduleCheckIn.where(schedule_id: check_in_schedule_ids).order(:checked_in_at, :id).to_a
+    end
+    @check_ins_by_schedule = check_ins.group_by(&:schedule_id).transform_values { |rows| rows.index_by(&:name_id) }
+    name_ids.concat(check_ins.map(&:name_id)) if @show_check_in_history
+    @names = Name.where(id: name_ids).order(updated_at: :desc, id: :asc).to_a
     if @show_check_in_history
       current_name_ids = @names.map(&:id).to_set
       check_ins.reverse.uniq(&:name_id).each do |record|
@@ -48,6 +58,8 @@ before_action :set_attendances
 
         @names << Name.new(id: record.name_id, name: record.display_name)
       end
+    elsif @attendance_sort_schedule
+      sort_attendance_names(@attendance_sort_schedule)
     end
   end
 
@@ -156,6 +168,19 @@ before_action :set_attendances
 
 
 private
+  def sort_attendance_names(schedule)
+    answers = @answers_by_schedule_and_name.fetch(schedule.id, {})
+    check_ins = @check_ins_by_schedule.fetch(schedule.id, {})
+    @names = @names.each_with_index.sort_by do |name, index|
+      priority = case answers[name.id]&.answer
+      when 1 then check_ins.key?(name.id) ? 1 : 0
+      when 0 then 2
+      else 3
+      end
+      [priority, index]
+    end.map(&:first)
+  end
+
   def set_attendances
     @user = User.find_by(unique_id: params[:unique_id])
   end

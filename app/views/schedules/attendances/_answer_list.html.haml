@@ -51,7 +51,9 @@
 
         / ▼名前＋ステータス 表示▼
         - schedule_check_ins = @check_ins_by_schedule&.fetch(schedule.id, {}) || {}
-        - tracking = @show_check_in_history && schedule.recruitment != "中止" && (schedule.check_in_started_at.present? || schedule_check_ins.any?)
+        - today_tracking = @today_check_in_schedule_ids&.include?(schedule.id) && (@user.attendance_check_in_token.present? || schedule.check_in_started_at.present? || schedule_check_ins.any?)
+        - past_tracking = @show_check_in_history && schedule.recruitment != "中止" && (schedule.check_in_started_at.present? || schedule_check_ins.any?)
+        - tracking = today_tracking || past_tracking
         - schedule_answers = @answers_by_schedule_and_name&.fetch(schedule.id, {}) || schedule.name_schedules.order(:id).to_a.reverse.index_by(&:name_id)
         - @names.each do |name|
           - answer = schedule_answers[name.id]
@@ -66,9 +68,13 @@
                   - elsif answer&.answer == 0
                     .answer0
                   - if checked_in
-                    %span.attendance-reception.attendance-reception--done 受付済み
+                    %span.attendance-reception.attendance-reception--done{ title: "受付済み" }
+                      %span{ "aria-hidden" => "true" } 済
+                      %span.sr-only 受付済み
                   - elsif missing
-                    %span.attendance-reception.attendance-reception--missing 未チェックイン
+                    %span.attendance-reception.attendance-reception--missing{ title: "未チェックイン" }
+                      %span{ "aria-hidden" => "true" } 未
+                      %span.sr-only 未チェックイン
                 - if answer&.comment.present?
                   .attendance_comment
                     .attendance_comment_scroll
