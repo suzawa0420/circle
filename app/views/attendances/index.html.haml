@@ -63,7 +63,7 @@
           = Date.iso8601(@attendance_sort_schedule.day).strftime("%-m月%-d日")
           = @attendance_sort_schedule.time_s&.strftime("%H:%M")
       - if @today_check_in_schedule_ids.present? && (@user.attendance_check_in_token.present? || @today_schedules.any? { |schedule| schedule.check_in_started_at.present? } || @check_ins_by_schedule.present?)
-        %p.attendance-guide 当日の受付：「未」は未チェックイン、「済」は受付済みです。
+        %p.attendance-guide 当日受付：未＝未受付／済＝受付済み
       - unless archived
         %ul.attendance-guide
           %li 名前を選ぶと、出欠の変更・追加ができます。

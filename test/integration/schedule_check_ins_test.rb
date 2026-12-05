@@ -273,6 +273,7 @@ class ScheduleCheckInsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.headers['Cache-Control'], 'no-store'
     assert_equal expected_names.call(pending, @yes, @no, unanswered), css_select('thead th a').map(&:text)
+    assert_select 'p.attendance-guide', text: '当日受付：未＝未受付／済＝受付済み', count: 1
     assert_select '.attendance-reception--done span[aria-hidden]', text: '済', count: 1
     assert_select '.attendance-reception--missing span[aria-hidden]', text: '未', count: 1
     assert_select '.attendance-reception--done .sr-only', text: '受付済み', count: 1
